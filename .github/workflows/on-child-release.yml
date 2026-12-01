@@ -11,28 +11,11 @@ jobs:
   mirror-release:
     name: Mirror Desktop Release Assets
     runs-on: ubuntu-latest
-    outputs:
-      tag: ${{ steps.info.outputs.tag }}
-      version: ${{ steps.info.outputs.version }}
+    concurrency:
+      group: desktop-mirror
+      cancel-in-progress: false
     steps:
-      - name: Extract release info
-        id: info
-        run: |
-          TAG="${{ github.event.client_payload.tag }}"
-          if [ -z "$TAG" ]; then
-            echo "::error::Missing client_payload.tag"
-            exit 1
-          fi
-          if [[ ! "$TAG" =~ ^(gitkb-desktop-)?v[0-9]+\.[0-9]+\.[0-9]+(-[A-Za-z0-9.-]+)?$ ]]; then
-            echo "::error::Invalid tag format: $TAG (expected v<semver> or gitkb-desktop-v<semver>)"
-            exit 1
-          fi
-          VERSION="${TAG#gitkb-desktop-}"
-          VERSION="${VERSION#v}"
-          echo "tag=$TAG" >> "$GITHUB_OUTPUT"
-          echo "version=$VERSION" >> "$GITHUB_OUTPUT"
-
-      # gitkb/harmony-desktop is private: the dependency-updates App's token, contents read on it alone.
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - name: Token to read gitkb/harmony-desktop
         id: desktop-token
         uses: actions/create-github-app-token@bcd2ba49218906704ab6c1aa796996da409d3eb1 # v3.2.0
@@ -42,60 +25,9 @@ jobs:
           owner: gitkb
           repositories: harmony-desktop
           permission-contents: read
-
-      - name: Download assets from private release
+      - name: Verify and publish release assets
         env:
-          GH_TOKEN: ${{ steps.desktop-token.outputs.token }}
-        run: |
-          mkdir -p release
-          gh release download "${{ steps.info.outputs.tag }}" \
-            --repo gitkb/harmony-desktop \
-            --pattern "GitKB_universal.dmg" \
-            --pattern "GitKB_universal.dmg.sha256" \
-            --pattern "GitKB_operator-adapters.tar.gz" \
-            --pattern "GitKB_operator-adapters.tar.gz.sha256" \
-            --pattern "checksums.txt" \
-            --dir release
-
-      - name: Verify expected assets
-        run: |
-          test -f release/GitKB_universal.dmg
-          test -f release/GitKB_universal.dmg.sha256
-          test -f release/checksums.txt
-          # Installed Desktops fetch the reviewed Operator ACP adapter update from this release.
-          test -f release/GitKB_operator-adapters.tar.gz
-          test -f release/GitKB_operator-adapters.tar.gz.sha256
-          cd release
-          shasum -a 256 -c GitKB_universal.dmg.sha256
-          shasum -a 256 -c GitKB_operator-adapters.tar.gz.sha256
-
-      - name: Create public release
-        uses: softprops/action-gh-release@v2
-        with:
-          tag_name: ${{ steps.info.outputs.tag }}
-          name: ${{ steps.info.outputs.tag }}
-          prerelease: false
-          body: |
-            GitKB Desktop ${{ steps.info.outputs.tag }} public beta.
-
-            Download `GitKB_universal.dmg` for macOS. The app is free to download and use locally.
-
-            Requirements:
-            - macOS 10.15 or newer
-            - external `git-kb` CLI installed from Homebrew or the install script
-
-            Install the CLI:
-            ```bash
-            brew install gitkb/tap/gitkb
-            ```
-
-            Or:
-            ```bash
-            curl -fsSL https://get.gitkb.com/install.sh | bash
-            ```
-
-            If this beta is unsigned, macOS may require opening it from Finder with Control-click > Open.
-          files: release/*
-          fail_on_unmatched_files: true
-        env:
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          TAG: ${{ github.event.client_payload.tag }}
+          DESKTOP_SOURCE_TOKEN: ${{ steps.desktop-token.outputs.token }}
+          GH_TOKEN: ${{ github.token }}
+        run: bash scripts/mirror-release.sh

@@ -52,6 +52,8 @@ jobs:
             --repo gitkb/harmony-desktop \
             --pattern "GitKB_universal.dmg" \
             --pattern "GitKB_universal.dmg.sha256" \
+            --pattern "GitKB_operator-adapters.tar.gz" \
+            --pattern "GitKB_operator-adapters.tar.gz.sha256" \
             --pattern "checksums.txt" \
             --dir release
 
@@ -60,8 +62,12 @@ jobs:
           test -f release/GitKB_universal.dmg
           test -f release/GitKB_universal.dmg.sha256
           test -f release/checksums.txt
+          # Installed Desktops fetch the reviewed Operator ACP adapter update from this release.
+          test -f release/GitKB_operator-adapters.tar.gz
+          test -f release/GitKB_operator-adapters.tar.gz.sha256
           cd release
           shasum -a 256 -c GitKB_universal.dmg.sha256
+          shasum -a 256 -c GitKB_operator-adapters.tar.gz.sha256
 
       - name: Create public release
         uses: softprops/action-gh-release@v2

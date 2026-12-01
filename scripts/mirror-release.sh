@@ -1,0 +1,82 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+# This stable feed is published only after the source release and every mirrored byte verify.
+if [[ ! ${TAG:-} =~ ^gitkb-desktop-v(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)$ ]]; then
+  echo "::error::Expected a stable gitkb-desktop-v<semver> tag" >&2
+  exit 1
+fi
+version=${TAG#gitkb-desktop-v}
+release_dir=$(mktemp -d "$RUNNER_TEMP/desktop-mirror.XXXXXX")
+trap 'rm -rf "$release_dir"' EXIT
+cd "$release_dir"
+assets=(GitKB_universal.dmg GitKB_universal.dmg.sha256 GitKB_universal.app.tar.gz
+  GitKB_universal.app.tar.gz.sig GitKB_operator-adapters.tar.gz
+  GitKB_operator-adapters.tar.gz.sha256 checksums.txt latest.json)
+patterns=()
+for file in "${assets[@]}"; do patterns+=(--pattern "$file"); done
+
+GH_TOKEN="$DESKTOP_SOURCE_TOKEN" gh api "repos/gitkb/harmony-desktop/releases/tags/$TAG" >source.json
+jq -e --arg tag "$TAG" \
+  '.tag_name == $tag and .draft == false and .prerelease == false and .published_at != null' source.json >/dev/null
+GH_TOKEN="$DESKTOP_SOURCE_TOKEN" gh release download "$TAG" --repo gitkb/harmony-desktop "${patterns[@]}"
+for file in "${assets[@]}"; do
+  test -s "$file"
+  digest=$(shasum -a 256 "$file" | cut -d' ' -f1)
+  jq -e --arg name "$file" --arg digest "sha256:$digest" \
+    'any(.assets[]; .name == $name and .digest == $digest)' source.json >/dev/null
+done
+shasum -a 256 -c GitKB_universal.dmg.sha256 GitKB_operator-adapters.tar.gz.sha256
+signature=$(<GitKB_universal.app.tar.gz.sig)
+url="https://github.com/gitkb/gitkb-desktop-releases/releases/download/$TAG/GitKB_universal.app.tar.gz"
+jq -e --arg version "$version" --arg signature "$signature" --arg url "$url" '
+  .version == $version and
+  (.platforms | keys == ["darwin-aarch64", "darwin-x86_64"]) and
+  all(.platforms[]; .url == $url and .signature == $signature and (.signature | length > 0))
+' latest.json >/dev/null
+
+repo=$GITHUB_REPOSITORY
+if gh release view "$TAG" --repo "$repo" --json apiUrl >view.json 2>view.err; then
+  api_url=$(jq -er .apiUrl view.json)
+elif grep -qi 'release not found' view.err; then
+  jq -r '.body // ""' source.json >notes.md
+  gh release create "$TAG" --repo "$repo" --title "$TAG" --draft --notes-file notes.md
+  api_url=$(gh release view "$TAG" --repo "$repo" --json apiUrl --jq .apiUrl)
+else
+  cat view.err >&2
+  exit 1
+fi
+gh api "$api_url" >public.json
+jq -e --arg tag "$TAG" '.tag_name == $tag and .prerelease == false' public.json >/dev/null
+draft=$(jq -r .draft public.json)
+missing=()
+for file in "${assets[@]}"; do
+  # A failed upload can leave an empty starter. Only an unpublished draft may repair it.
+  starter=$(jq -r --arg name "$file" \
+    '.assets[] | select(.name == $name and .state == "starter" and .size == 0) | .id' public.json)
+  if [[ -n "$starter" && "$draft" == true ]]; then
+    gh api --method DELETE "repos/$repo/releases/assets/$starter" >/dev/null
+    missing+=("$file")
+    continue
+  fi
+  got=$(jq -r --arg name "$file" '.assets[] | select(.name == $name) | .digest // "none"' public.json)
+  if [[ -z "$got" && "$draft" == true ]]; then
+    missing+=("$file")
+  elif [[ "$got" != "sha256:$(shasum -a 256 "$file" | cut -d' ' -f1)" ]]; then
+    echo "::error::Release $TAG has different or missing $file; published bytes are never replaced" >&2
+    exit 1
+  fi
+done
+((${#missing[@]} == 0)) || gh release upload "$TAG" --repo "$repo" "${missing[@]}"
+gh api "$api_url" >public.json
+for file in "${assets[@]}"; do
+  digest=$(shasum -a 256 "$file" | cut -d' ' -f1)
+  jq -e --arg name "$file" --arg digest "sha256:$digest" \
+    'any(.assets[]; .name == $name and .digest == $digest)' public.json >/dev/null
+done
+printf '%s\n' "${assets[@]}" | LC_ALL=C sort >expected.txt
+jq -r '.assets[].name' public.json | LC_ALL=C sort >actual.txt
+diff -u expected.txt actual.txt
+if [[ "$draft" == true ]]; then
+  gh release edit "$TAG" --repo "$repo" --draft=false --latest
+fi

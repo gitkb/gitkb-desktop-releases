@@ -2,7 +2,8 @@
 set -euo pipefail
 
 # This stable feed is published only after the source release and every mirrored byte verify.
-if [[ ! ${TAG:-} =~ ^gitkb-desktop-v(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)$ ]]; then
+stable_tag='^gitkb-desktop-v(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)$'
+if [[ ! ${TAG:-} =~ $stable_tag ]]; then
   echo "::error::Expected a stable gitkb-desktop-v<semver> tag" >&2
   exit 1
 fi
@@ -78,5 +79,18 @@ printf '%s\n' "${assets[@]}" | LC_ALL=C sort >expected.txt
 jq -r '.assets[].name' public.json | LC_ALL=C sort >actual.txt
 diff -u expected.txt actual.txt
 if [[ "$draft" == true ]]; then
-  gh release edit "$TAG" --repo "$repo" --draft=false --latest
+  latest=true
+  if gh release view --repo "$repo" --json tagName >latest.json.remote 2>latest.err; then
+    latest_tag=$(jq -er .tagName latest.json.remote)
+    if [[ ! $latest_tag =~ $stable_tag ]]; then
+      echo "::error::Latest release has an unsupported tag: $latest_tag" >&2
+      exit 1
+    fi
+    latest=$(jq -nr --arg current "$version" --arg latest "${latest_tag#gitkb-desktop-v}" \
+      '($current | split(".") | map(tonumber)) >= ($latest | split(".") | map(tonumber))')
+  elif ! grep -qi 'release not found' latest.err; then
+    cat latest.err >&2
+    exit 1
+  fi
+  gh release edit "$TAG" --repo "$repo" --draft=false --latest="$latest"
 fi

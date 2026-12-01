@@ -23,6 +23,10 @@ elif args[:2] == ["release", "download"]:
     for i, arg in enumerate(args):
         if arg == "--pattern": shutil.copyfile(root / "assets" / args[i+1], args[i+1])
 elif args[:2] == ["release", "view"]:
+    if "tagName" in args:
+        if not os.environ.get("LATEST_TAG"): sys.exit("release not found")
+        print(json.dumps({"tagName": os.environ["LATEST_TAG"]}))
+        sys.exit(0)
     if not public.exists(): sys.exit("release not found")
     print("https://api.github.com/public" if "--jq" in args else json.dumps({"apiUrl": "https://api.github.com/public"}))
 elif args[:2] == ["release", "create"]:
@@ -113,6 +117,21 @@ class MirrorRelease(unittest.TestCase):
         self.assertEqual(before, (self.root / "public.json").read_bytes())
         self.assertFalse(any(c["args"][:2] in (["release", "upload"], ["release", "edit"])
                              for c in self.calls()[count:]))
+
+    def test_latest_selection_uses_numeric_versions_without_blocking_older_releases(self):
+        for latest, expected in [("gitkb-desktop-v2.3.9", "true"),
+                                 (TAG, "true"), ("gitkb-desktop-v2.4.1", "false"),
+                                 ("gitkb-desktop-v2.10.0", "false")]:
+            with self.subTest(latest=latest):
+                (self.root / "public.json").unlink(missing_ok=True)
+                result = self.run_mirror(LATEST_TAG=latest)
+                self.assertEqual(result.returncode, 0, result.stderr)
+                self.assertFalse(json.loads((self.root / "public.json").read_text())["draft"])
+                publish = next(c["args"] for c in reversed(self.calls())
+                               if c["args"][:2] == ["release", "edit"])
+                self.assertIn("--latest=" + expected, publish)
+        workflow = SCRIPT.parent.parent / ".github/workflows/on-child-release.yml"
+        self.assertIn("group: desktop-mirror\n", workflow.read_text())
 
     def test_missing_or_tampered_asset_never_creates_public_release(self):
         archive = self.assets / "GitKB_universal.app.tar.gz"

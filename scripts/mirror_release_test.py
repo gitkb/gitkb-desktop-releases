@@ -21,7 +21,9 @@ if args[0] == "api" and "harmony-desktop/releases/tags/" in args[1]:
     print((root / "source.json").read_text())
 elif args[:2] == ["release", "download"]:
     for i, arg in enumerate(args):
-        if arg == "--pattern": shutil.copyfile(root / "assets" / args[i+1], args[i+1])
+        # Like gh, a pattern that matches no asset downloads nothing and is not an error.
+        if arg == "--pattern" and (root / "assets" / args[i+1]).exists():
+            shutil.copyfile(root / "assets" / args[i+1], args[i+1])
 elif args[:2] == ["release", "view"]:
     if "tagName" in args:
         if not os.environ.get("LATEST_TAG"): sys.exit("release not found")
@@ -67,9 +69,9 @@ class MirrorRelease(unittest.TestCase):
         self.manifest = {"version": "2.4.0", "platforms": {
             platform: {"url": url, "signature": self.signature}
             for platform in ("darwin-aarch64", "darwin-x86_64")}}
-        for name in ["GitKB_universal.dmg", "GitKB_universal.app.tar.gz", "GitKB_operator-adapters.tar.gz"]:
+        for name in ["GitKB_universal.dmg", "GitKB_universal.app.tar.gz", "GitKB_operator-adapters_universal-apple-darwin.tar.gz"]:
             (self.assets / name).write_text(name)
-        for name in ["GitKB_universal.dmg", "GitKB_operator-adapters.tar.gz"]:
+        for name in ["GitKB_universal.dmg", "GitKB_operator-adapters_universal-apple-darwin.tar.gz"]:
             digest = hashlib.sha256((self.assets / name).read_bytes()).hexdigest()
             (self.assets / (name + ".sha256")).write_text(f"{digest}  {name}\n")
         (self.assets / "checksums.txt").write_text("".join(
@@ -139,7 +141,9 @@ class MirrorRelease(unittest.TestCase):
             with self.subTest(missing=missing):
                 if missing: archive.unlink()
                 else: archive.write_text("tampered")
-                self.assertNotEqual(self.run_mirror().returncode, 0)
+                result = self.run_mirror()
+                self.assertNotEqual(result.returncode, 0)
+                self.assertIn("GitKB_universal.app.tar.gz", result.stderr)
                 self.assertFalse((self.root / "public.json").exists())
 
     def test_unpublished_or_prerelease_source_is_refused(self):

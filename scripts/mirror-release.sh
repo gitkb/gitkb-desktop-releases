@@ -1,6 +1,11 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
+fail() {
+  echo "::error::$*" >&2
+  exit 1
+}
+
 # This stable feed is published only after the source release and every mirrored byte verify.
 stable_tag='^gitkb-desktop-v(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)$'
 if [[ ! ${TAG:-} =~ $stable_tag ]]; then
@@ -12,29 +17,32 @@ release_dir=$(mktemp -d "$RUNNER_TEMP/desktop-mirror.XXXXXX")
 trap 'rm -rf "$release_dir"' EXIT
 cd "$release_dir"
 assets=(GitKB_universal.dmg GitKB_universal.dmg.sha256 GitKB_universal.app.tar.gz
-  GitKB_universal.app.tar.gz.sig GitKB_operator-adapters.tar.gz
-  GitKB_operator-adapters.tar.gz.sha256 checksums.txt latest.json)
+  GitKB_universal.app.tar.gz.sig GitKB_operator-adapters_universal-apple-darwin.tar.gz
+  GitKB_operator-adapters_universal-apple-darwin.tar.gz.sha256 checksums.txt latest.json)
 patterns=()
 for file in "${assets[@]}"; do patterns+=(--pattern "$file"); done
 
 GH_TOKEN="$DESKTOP_SOURCE_TOKEN" gh api "repos/gitkb/harmony-desktop/releases/tags/$TAG" >source.json
 jq -e --arg tag "$TAG" \
-  '.tag_name == $tag and .draft == false and .prerelease == false and .published_at != null' source.json >/dev/null
+  '.tag_name == $tag and .draft == false and .prerelease == false and .published_at != null' source.json >/dev/null ||
+  fail "Source release $TAG is not a published stable release"
 GH_TOKEN="$DESKTOP_SOURCE_TOKEN" gh release download "$TAG" --repo gitkb/harmony-desktop "${patterns[@]}"
 for file in "${assets[@]}"; do
-  test -s "$file"
+  test -s "$file" || fail "Source release $TAG has no asset $file (or it is empty)"
   digest=$(shasum -a 256 "$file" | cut -d' ' -f1)
   jq -e --arg name "$file" --arg digest "sha256:$digest" \
-    'any(.assets[]; .name == $name and .digest == $digest)' source.json >/dev/null
+    'any(.assets[]; .name == $name and .digest == $digest)' source.json >/dev/null ||
+    fail "Downloaded $file does not match the source release's digest"
 done
-shasum -a 256 -c GitKB_universal.dmg.sha256 GitKB_operator-adapters.tar.gz.sha256
+shasum -a 256 -c GitKB_universal.dmg.sha256 GitKB_operator-adapters_universal-apple-darwin.tar.gz.sha256 ||
+  fail "A downloaded archive does not match its .sha256 file"
 signature=$(<GitKB_universal.app.tar.gz.sig)
 url="https://github.com/gitkb/gitkb-desktop-releases/releases/download/$TAG/GitKB_universal.app.tar.gz"
 jq -e --arg version "$version" --arg signature "$signature" --arg url "$url" '
   .version == $version and
   (.platforms | keys == ["darwin-aarch64", "darwin-x86_64"]) and
   all(.platforms[]; .url == $url and .signature == $signature and (.signature | length > 0))
-' latest.json >/dev/null
+' latest.json >/dev/null || fail "latest.json does not name version $version, both darwin platforms, $url and the signature"
 
 repo=$GITHUB_REPOSITORY
 if gh release view "$TAG" --repo "$repo" --json apiUrl >view.json 2>view.err; then
@@ -73,11 +81,12 @@ gh api "$api_url" >public.json
 for file in "${assets[@]}"; do
   digest=$(shasum -a 256 "$file" | cut -d' ' -f1)
   jq -e --arg name "$file" --arg digest "sha256:$digest" \
-    'any(.assets[]; .name == $name and .digest == $digest)' public.json >/dev/null
+    'any(.assets[]; .name == $name and .digest == $digest)' public.json >/dev/null ||
+    fail "Public release $TAG does not have the verified $file"
 done
 printf '%s\n' "${assets[@]}" | LC_ALL=C sort >expected.txt
 jq -r '.assets[].name' public.json | LC_ALL=C sort >actual.txt
-diff -u expected.txt actual.txt
+diff -u expected.txt actual.txt || fail "Public release $TAG has assets other than the expected ones"
 if [[ "$draft" == true ]]; then
   latest=true
   if gh release view --repo "$repo" --json tagName >latest.json.remote 2>latest.err; then

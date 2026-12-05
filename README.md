@@ -8,8 +8,8 @@ Expected public assets:
 
 - `GitKB_universal.dmg`
 - `GitKB_universal.dmg.sha256`
-- `GitKB_operator-adapters.tar.gz`: the reviewed Operator ACP adapter update that installed Desktops fetch from the latest release
-- `GitKB_operator-adapters.tar.gz.sha256`
+- `GitKB_operator-adapters_universal-apple-darwin.tar.gz`: the reviewed Operator ACP adapter update that installed Desktops fetch from the latest release
+- `GitKB_operator-adapters_universal-apple-darwin.tar.gz.sha256`
 - `checksums.txt`
 
 GitKB Desktop is free to download and use locally. The first public macOS builds are labeled public beta and require the external `git-kb` CLI.

@@ -1,16 +1,16 @@
 {
   "opdGeneration": "2",
-  "version": "0.4.1",
-  "notes": "Release notes: https://github.com/gitkb/gitkb-desktop-releases/releases/tag/nightly-0.4.1",
-  "pub_date": "2027-01-01T09:22:43.000Z",
+  "version": "0.5.1",
+  "notes": "Release notes: https://github.com/gitkb/gitkb-desktop-releases/releases/tag/nightly-0.5.1",
+  "pub_date": "2027-01-02T09:20:44.000Z",
   "platforms": {
     "darwin-aarch64": {
-      "url": "https://github.com/gitkb/gitkb-desktop-releases/releases/download/nightly-0.4.1/GitKB_universal.app.tar.gz",
-      "signature": "dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIHRhdXJpIHNlY3JldCBrZXkKUlVSb3VDY3lIR3lPUEFFUnNWRlF5N0hYZXRYTjBPTnZmdis1RUc3aEdIM2tGdFFQbWNTYzlUMlAyWm56RW1RKzVoaU9wdGRrQ29QRFcrUzlGNUZqR2x0Z3pGSXhEekxqWmdBPQp0cnVzdGVkIGNvbW1lbnQ6IHRpbWVzdGFtcDoxNzk4Nzk1MjQ3CWZpbGU6R2l0S0IuYXBwLnRhci5negl2ZXJzaW9uOjAuNC4xCmZjZm00ZExYN01aaDZ0aWVGOXpjQ3V1Mm9OMzRsbjB3c3ZicVlQRW03YnZrNnJSSVhyMU9BRWpRUlMxWGFXb3c4c0VQUTdjMUlxL1F6VitUUEdoTER3PT0K"
+      "url": "https://github.com/gitkb/gitkb-desktop-releases/releases/download/nightly-0.5.1/GitKB_universal.app.tar.gz",
+      "signature": "dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIHRhdXJpIHNlY3JldCBrZXkKUlVSb3VDY3lIR3lPUE1jU3RRRnRJUEpkalVrQnZ6Qzl5RWJUbEF5aHRTa0hCZ21Vc2NlL3p3NWNjTUVkK3pNbVNrT3d1TmJUdFhGTGFqUmVUVnJvdThRSmdMQUN5R3plTkFnPQp0cnVzdGVkIGNvbW1lbnQ6IHRpbWVzdGFtcDoxNzk4ODgxNTI0CWZpbGU6R2l0S0IuYXBwLnRhci5negl2ZXJzaW9uOjAuNS4xCjQ4QlE4Zm14clB3eVhmYVM5Vy8xT21SWEZ1eC9wVFd2RDY0Rm1QWk9zeHFlRGpKRXhXeWMzUjZjVThpTmJoZXh4T3c2bXI0ZXA1bXltT3ozWXp1RkFnPT0K"
     },
     "darwin-x86_64": {
-      "url": "https://github.com/gitkb/gitkb-desktop-releases/releases/download/nightly-0.4.1/GitKB_universal.app.tar.gz",
-      "signature": "dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIHRhdXJpIHNlY3JldCBrZXkKUlVSb3VDY3lIR3lPUEFFUnNWRlF5N0hYZXRYTjBPTnZmdis1RUc3aEdIM2tGdFFQbWNTYzlUMlAyWm56RW1RKzVoaU9wdGRrQ29QRFcrUzlGNUZqR2x0Z3pGSXhEekxqWmdBPQp0cnVzdGVkIGNvbW1lbnQ6IHRpbWVzdGFtcDoxNzk4Nzk1MjQ3CWZpbGU6R2l0S0IuYXBwLnRhci5negl2ZXJzaW9uOjAuNC4xCmZjZm00ZExYN01aaDZ0aWVGOXpjQ3V1Mm9OMzRsbjB3c3ZicVlQRW03YnZrNnJSSVhyMU9BRWpRUlMxWGFXb3c4c0VQUTdjMUlxL1F6VitUUEdoTER3PT0K"
+      "url": "https://github.com/gitkb/gitkb-desktop-releases/releases/download/nightly-0.5.1/GitKB_universal.app.tar.gz",
+      "signature": "dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIHRhdXJpIHNlY3JldCBrZXkKUlVSb3VDY3lIR3lPUE1jU3RRRnRJUEpkalVrQnZ6Qzl5RWJUbEF5aHRTa0hCZ21Vc2NlL3p3NWNjTUVkK3pNbVNrT3d1TmJUdFhGTGFqUmVUVnJvdThRSmdMQUN5R3plTkFnPQp0cnVzdGVkIGNvbW1lbnQ6IHRpbWVzdGFtcDoxNzk4ODgxNTI0CWZpbGU6R2l0S0IuYXBwLnRhci5negl2ZXJzaW9uOjAuNS4xCjQ4QlE4Zm14clB3eVhmYVM5Vy8xT21SWEZ1eC9wVFd2RDY0Rm1QWk9zeHFlRGpKRXhXeWMzUjZjVThpTmJoZXh4T3c2bXI0ZXA1bXltT3ozWXp1RkFnPT0K"
     }
   }
 }
